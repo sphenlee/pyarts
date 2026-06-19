@@ -1,6 +1,8 @@
 use crate::util::{YartsError, YartsResult};
-use ggez::event::{self, EventHandler, MouseButton};
-use ggez::graphics::{Canvas, Color, DrawParam};
+use ggez::event::{self, EventHandler};
+use ggez::winit::event::MouseButton;
+use ggez::graphics::{Canvas, Color};
+use ggez::winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use ggez::{graphics, Context, ContextBuilder, GameError, GameResult, input};
 use log::error;
 use pyo3::prelude::*;
@@ -9,10 +11,8 @@ pub mod game_scene;
 pub mod main_scene;
 //pub mod tree;
 
-pub const WIDTH: f32 = //800;
-    1920.0;
-pub const HEIGHT: f32 = //600;
-    1080.0;
+pub const WIDTH: f32 = 1920.0;
+pub const HEIGHT: f32 = 1080.0;
 
 pub const WIDTH_I: i32 = WIDTH as i32;
 pub const HEIGHT_I: i32 = HEIGHT as i32;
@@ -25,9 +25,8 @@ pub enum Transition {
 
 #[derive(Clone, Debug)]
 pub enum Event {
-    KeyUp(input::keyboard::KeyCode, input::keyboard::KeyMods),
-    KeyDown(input::keyboard::KeyCode, input::keyboard::KeyMods),
-    TextInput(char),
+    KeyUp(KeyCode, ModifiersState),
+    KeyDown(KeyCode, ModifiersState),
     MouseMotion { x: f32, y: f32, dx: f32, dy: f32 },
     MouseDown { x: f32, y: f32, button: MouseButton },
     MouseUp { x: f32, y: f32, button: MouseButton },
@@ -59,7 +58,7 @@ pub fn launch(py: Python<'_>) -> YartsResult<()> {
         .window_mode(ggez::conf::WindowMode {
             width: WIDTH,
             height: HEIGHT,
-            maximized: true,
+            //maximized: true,
             //resizable: true,
             fullscreen_type: ggez::conf::FullscreenType::True,
             ..Default::default()
@@ -77,8 +76,12 @@ pub fn launch(py: Python<'_>) -> YartsResult<()> {
         std::mem::transmute(screens)
     };
 
+    println!("Entering the event loop");
+    
     // WARNING: this function never returns!
-    event::run(ctx, event_loop, screens)
+    event::run(ctx, event_loop, screens)?;
+
+    Ok(())
 }
 
 struct SceneStack<'p> {
@@ -139,7 +142,7 @@ where
     }
 }
 
-impl EventHandler<GameError> for SceneStack<'_> {
+impl EventHandler for SceneStack<'_> {
     fn update(&mut self, ctx: &mut Context) -> GameResult<()> {
         let screen = self.screens.last_mut().expect("popped last screen?");
 
@@ -198,12 +201,12 @@ impl EventHandler<GameError> for SceneStack<'_> {
         input: input::keyboard::KeyInput,
         repeat: bool,
     ) -> Result<(), GameError> {
-        if input.keycode == Some(input::keyboard::KeyCode::Escape) {
+        if input.event.physical_key == input::keyboard::KeyCode::Escape {
             ctx.request_quit();
         }
 
         if !repeat {
-            if let Some(key) = input.keycode {
+            if let PhysicalKey::Code(key) = input.event.physical_key {
                 self.do_event(ctx, Event::KeyDown(key, input.mods))?;
             }
         }
@@ -215,14 +218,9 @@ impl EventHandler<GameError> for SceneStack<'_> {
         ctx: &mut Context,
         input: input::keyboard::KeyInput,
     )-> Result<(), GameError> {
-        if let Some(key) = input.keycode {
+        if let PhysicalKey::Code(key) = input.event.physical_key {
             self.do_event(ctx, Event::KeyUp(key, input.mods))?;
         }
-        Ok(())
-    }
-
-    fn text_input_event(&mut self, ctx: &mut Context, character: char) -> Result<(), GameError> {
-        self.do_event(ctx, Event::TextInput(character))?;
         Ok(())
     }
 }

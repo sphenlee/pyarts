@@ -6,20 +6,22 @@ use ggez::Context;
 use ggez::graphics::{Canvas, TextAlign};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
+use pyo3::IntoPyObject;
 
 const ABILITY_BUTTON: i32 = 96;
 
 #[derive(Clone, Debug)]
 pub enum GameMsg {
     AbilityButton(usize),
+    Select(usize),
 }
 
 #[pyclass]
 pub struct GameUi {
-    infopanel: PyObject,
-    abilitypanel: PyObject,
-    townspanel: PyObject,
-    camera: PyObject,
+    infopanel: Py<PyAny>,
+    abilitypanel: Py<PyAny>,
+    townspanel: Py<PyAny>,
+    camera: Py<PyAny>,
     messages: Vec<GameMsg>,
 }
 
@@ -41,47 +43,50 @@ impl GameUi {
         }
     }
 
-    #[args(kwargs = "**")]
-    fn inject(&mut self, kwargs: Option<&PyDict>) -> PyResult<()> {
-        let deps: &PyAny = kwargs.expect("inject must be called with kwargs").as_ref();
+    #[pyo3(signature = (**kwargs))]
+    fn inject(&mut self, kwargs: Option<Bound<'_, PyDict>>) -> PyResult<()> {
+        let deps = kwargs.expect("inject must be called with kwargs");
 
-        self.infopanel = deps.get_item("infopanel")?.into();
-        self.abilitypanel = deps.get_item("abilitypanel")?.into();
-        self.townspanel = deps.get_item("townspanel")?.into();
-        self.camera = deps.get_item("camera")?.into();
+        self.infopanel = deps.get_item("infopanel")?.unwrap().unbind();
+        self.abilitypanel = deps.get_item("abilitypanel")?.unwrap().unbind();
+        self.townspanel = deps.get_item("townspanel")?.unwrap().unbind();
+        self.camera = deps.get_item("camera")?.unwrap().unbind();
 
         Ok(())
     }
 }
 
 // small helper functions - maybe move to a pyo3 helpers module?
-fn dict_get_or_else<'a, K, T, F>(dict: &'a PyDict, key: K, f: F) -> PyResult<T>
+fn dict_get_or_else<'py, 'a, K, T, F>(dict: &'py Bound<'py, PyDict>, key: K, f: F) -> PyResult<T>
 where
-    K: pyo3::ToBorrowedObject,
-    T: FromPyObject<'a>,
+    K: IntoPyObject<'py>,
+    T: FromPyObjectOwned<'py, Error = PyErr>,
     F: FnOnce() -> T,
 {
-    match dict.get_item(key) {
+    match dict.get_item(key)? {
         None => Ok(f()),
-        Some(item) => item.extract::<T>(),
+        Some(item) => {
+            let obj = item.extract::<T>()?;
+            Ok(obj)
+        },
     }
 }
 
-fn dict_get_or_default<'a, K, T>(dict: &'a PyDict, key: K) -> PyResult<T>
+fn dict_get_or_default<'py, K, T>(dict: &'py Bound<'py, PyDict>, key: K) -> PyResult<T>
 where
-    K: pyo3::ToBorrowedObject,
-    T: FromPyObject<'a> + Default,
+    K: IntoPyObject<'py>,
+    T: FromPyObjectOwned<'py, Error = PyErr> + Default,
 {
     dict_get_or_else(dict, key, || Default::default())
 }
 
-fn dict_get<'a, K, T>(dict: &'a PyDict, key: K) -> PyResult<Option<T>>
+fn dict_get<'py, K, T>(dict: &'py Bound<'py, PyDict>, key: K) -> PyResult<Option<T>>
 where
-    K: pyo3::ToBorrowedObject,
-    T: FromPyObject<'a>,
+    K: IntoPyObject<'py>,
+    T: FromPyObjectOwned<'py, Error = PyErr>,
 {
     // this is basically a map and transpose, but I think this is easier to read
-    Ok(match dict.get_item(key) {
+    Ok(match dict.get_item(key)? {
         None => None,
         Some(item) => Some(item.extract::<T>()?),
     })
@@ -145,10 +150,12 @@ impl GameUi {
         ctx: &mut Context,
         ggez_rend: &mut GgezRenderer,
     ) -> YartsResult<impl Widget<GameMsg> + 'static> {
-        let entities: &PyList = self.infopanel.as_ref(py).getattr("data")?.extract()?;
+        let data = self.infopanel.bind(py).getattr("data")?;
+        let entities = data.cast::<PyList>()?;
 
         if entities.len() == 1 {
-            let data: &PyDict = entities.get_item(0).extract()?;
+            let item = entities.get_item(0)?;
+            let data = item.cast::<PyDict>()?;
 
             // name
             let name: String = dict_get_or_default(data, "name")?;
@@ -183,13 +190,18 @@ impl GameUi {
             let mut grid = Grid::new(3, 5);
 
             for ent in entities {
-                let data: &PyDict = ent.extract()?;
+                let data: &Bound<'_, PyDict> = ent.cast()?;
 
                 // portrait
                 let portrait: Option<String> = dict_get(data, "portrait")?;
+                let eid: usize = {
+                    let eid: Option<usize> = dict_get(data, "eid")?;
+                    eid.expect("entity missing eid")
+                };
                 if let Some(image) = portrait {
                     let texid = ggez_rend.load_texture(ctx, &image)?;
-                    grid.push(Image::new(texid.whole()))
+                    let button = Button::new().icon(texid.whole()).onclick(GameMsg::Select(eid));
+                    grid.push(button);
                 }
             }
 
@@ -203,12 +215,13 @@ impl GameUi {
         ctx: &mut Context,
         ggez_rend: &mut GgezRenderer,
     ) -> YartsResult<impl Widget<GameMsg> + 'static> {
-        let abilities: &PyList = self.abilitypanel.as_ref(py).getattr("data")?.extract()?;
+        let data = self.abilitypanel.bind(py).getattr("data")?;
+        let abilities = data.cast::<PyList>()?;
 
         let mut grid = Grid::new(2, 5);
 
         for (idx, a) in abilities.iter().enumerate() {
-            let data: &PyDict = a.extract()?;
+            let data  = a.cast::<PyDict>()?;
 
             let mut button = Button::new().onclick(GameMsg::AbilityButton(idx));
             let mut wait_animation = None;
@@ -259,12 +272,15 @@ impl GameUi {
         ctx: &mut Context,
         ggez_rend: &mut GgezRenderer,
     ) -> YartsResult<impl Widget<GameMsg> + 'static> {
-        let towns: &PyDict = self.townspanel.as_ref(py).getattr("resources")?.extract()?;
+        let towns: Bound<'_, PyDict> = self.townspanel
+            .bind(py)
+            .getattr("resources")?
+            .extract()?;
 
         let origin = (0, 0);
         let transform: (f32, f32) = self
             .camera
-            .as_ref(py)
+            .bind(py)
             .call_method1("project", (origin,))?
             .extract()?;
 
@@ -273,7 +289,7 @@ impl GameUi {
         let icon = Texture::from_id(0).icon(rect(0, 6 * 64, 3 * 64, 64));
 
         for (_, town) in towns {
-            let dict: &PyDict = town.extract()?;
+            let dict = town.cast::<PyDict>()?;
 
             let name: String = dict_get_or_default(dict, "name")?;
             let pos: (i32, i32) = dict_get_or_default(dict, "position")?;

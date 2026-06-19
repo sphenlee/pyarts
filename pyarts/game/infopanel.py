@@ -25,6 +25,7 @@ class InfoPanel(object):
             self.data.append(data)
 
             data['name'] = ent.proto.name
+            data['eid'] = ent.eid
 
             if ent.has('appearance'):
                 data['portrait'] = '/' + self.datasrc.getresource(ent.appearance.portrait)

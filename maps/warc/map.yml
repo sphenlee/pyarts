@@ -11,10 +11,10 @@ content:
 
                 **Actually does nothing yet ;)**
             effect: |
-              function(me, target)
-                  print('Inside Lua boost' .. me)
+              (me, target) => {
+                  print('Inside Lua boost', me)
                   print(target)
-              end
+              }
             group: true
             image: res/pesant.png
             name: HP Boost
@@ -26,12 +26,22 @@ content:
                 energy: 100
                 resource: 500
             description: '# Builds a Townhall #'
-            effect:
+            effect: |
+                (me, x, y) => {
+                    log('building townhall');
+                    construct(me, 'townhall', (townhall) => {
+                        create_town(townhall, 'human');
+                        display('Completed constructing Town Hall');
+                    });
+                }
+            x-effect:
                 file: abilities.lua
                 function: build_townhall
             image: res/townhall.png
             name: Build Townhall
-            onstart:
+            onstart: |
+                () => null
+            x-onstartr:
                 file: abilities.lua
                 function: start_building
             proto: townhall
@@ -43,11 +53,11 @@ content:
                 resource: 100
             description: '# Train Archer #'
             effect: |
-              function(me)
-                print('Inside train archer')
-                ent = create_entity(0, 'archer')
-                place_entity_near(ent, me)
-              end
+              (me) => {
+                print('Inside train archer');
+                let ent = create_entity(0, 'archer');
+                place_entity_near(ent, me);
+              }
             group: true
             image: res/footman.png
             name: Train Archer
@@ -61,11 +71,11 @@ content:
                 resource: 100
             description: '# Trains a Peasant #'
             effect: |
-              function(me)
+              (me) => {
                 print('Inside train peasant')
-                ent = create_entity(0, 'peasant')
+                let ent = create_entity(0, 'peasant')
                 place_entity_near(ent, me)
-              end
+              }
             group: true
             image: res/peasant.png
             name: Train Peasant
@@ -73,24 +83,10 @@ content:
             type: activity
             wait: 120
 
-
-entities:
-    '1':
-        proto: townhall
-        team: 1
-        town:
-            id: 0
-    
-    '50':
-        proto: goldmine
-        resource:
-            quantity: 1500
-        team: 0
-
-
 entityprotos:
     archer:
         abilities:
+            - boost
         appearance:
             portrait: res/footman.png
             sprite: res/footman.png
@@ -104,7 +100,7 @@ entityprotos:
           - abilities
           - maprevealer
         locator:
-            r: 32
+            r: 16
         name: Archer
         rank: 20
         stats:
@@ -132,15 +128,15 @@ entityprotos:
           - footprint
           - resource
         locator:
-            r: 128
+            r: 64
         name: Gold Mine
         rank: 200
         resource:
             deplete: |
-              function(me)
+              (me) => {
                   display('Gold Mine depleted')
                   destroy(me)
-              end
+              }
             kind: resource
             quantity: 2000
             unplace_harvester: true
@@ -159,11 +155,18 @@ entityprotos:
           - behaviour
           - harvester
           - moving
+          - maprevealer
+          - constructor
         harvester:
           rate: 1
           capacity: 50
+        stats:
+            hpregen: 20
+            maxhp: 150
+            maxmp: 0
+            sight: 256
         locator:
-            r: 32
+            r: 16
         name: Peasant
         rank: 30
 
@@ -177,14 +180,17 @@ entityprotos:
           - moving
           - appearance
           - behaviour
+          - maprevealer
+          - stats
+        stats:
+            sight: 256
         locator:
-            r: 64
+            r: 16
         name: Footman
         rank: 20
 
     townhall:
         abilities:
-          - train_archer
           - train_peasant
         appearance:
             portrait: res/townhall.png
@@ -228,7 +234,7 @@ entityprotos:
           - maprevealer
           - footprint
         locator:
-            r: 64
+            r: 32
         name: Farm
         rank: 110
         stats:
@@ -241,17 +247,21 @@ entityprotos:
                 max: maxhp
 
     barracks:
+        abilities:
+          - train_archer
         appearance:
             portrait: res/barracks.png
             sprite: res/barracks.png
         behaviour:
             type: building
         components:
+          - abilities
           - town
           - appearance
           - behaviour
           - maprevealer
           - footprint
+          - queue
         locator:
             r: 64
         name: Farm
@@ -281,12 +291,26 @@ entityprotos:
         resource:
             # todo - default deplete behaviour?
             deplete: |
-              function(me)
+              (me) => {
                 log('tree depleted')
                 destroy(me)
-              end
+              }
             kind: resource
             quantity: 200
+
+
+entities:
+    '1':
+        proto: townhall
+        team: 1
+        town:
+            id: 0
+    
+    '50':
+        proto: goldmine
+        resource:
+            quantity: 1500
+        team: 0
 
 
 misc:

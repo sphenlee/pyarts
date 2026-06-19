@@ -43,11 +43,11 @@ class AbilityAction(Action):
         self.ainst.startwait()
 
         if self.ability.onstart:
-            self.ability.onstart(self.ent.eid)
+            self.ability.onstart.call(self.ent.eid)
 
     def suspend(self):
         if self.ability.onstop:
-            self.ability.onstop(self.ent.eid)
+            self.ability.onstop.call(self.ent.eid)
 
     def step(self):
         if self.ainst.wait == 0:

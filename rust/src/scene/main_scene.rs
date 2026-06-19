@@ -4,7 +4,8 @@ use crate::ui::ggez_renderer::GgezRenderer;
 use crate::ui::tk::*;
 use crate::util::YartsResult;
 use ggez::graphics::{Canvas};
-use ggez::{Context, GameResult, input};
+use ggez::winit::keyboard::KeyCode::KeyS;
+use ggez::{Context, GameResult};
 use log::warn;
 use pyo3::prelude::*;
 
@@ -73,7 +74,7 @@ impl Screen for MainScene {
         self.ggez_rend.event(event.clone());
 
         // TODO - add hotkeys to buttons to reduce duplication
-        if let Event::KeyUp(input::keyboard::KeyCode::S, _) = event {
+        if let Event::KeyUp(KeyS, _) = event {
             let game_ui = GameScene::new(py, ctx)?;
             Ok(Transition::Next(game_ui))
         } else {

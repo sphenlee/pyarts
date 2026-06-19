@@ -6,6 +6,9 @@ Entities have an ID (eid) which is unique, and a collection
 of components.  They have no other behaviour except what is
 specified by the components.
 '''
+from typing import Any
+from pyarts.engine.entityproto import EntityProto
+from pyarts.engine.team import Team
 
 from toposort import toposort_flatten
 
@@ -26,10 +29,13 @@ def component_order(components):
 
 class Entity(object):
     def __init__(self, eid, proto):
-        self.eid = eid
-        self.team = proto.team
-        self.proto = proto
-        self.components = {}
+        self.eid: int = eid
+        self.team: Team = proto.team
+        self.proto: EntityProto = proto
+        self.components: dict[str, Component] = {}
+
+    def __getattr__(self, name) -> Any:
+        return self.components[name]
 
     def __del__(self):
         info('entity %r is being deleted' % self)

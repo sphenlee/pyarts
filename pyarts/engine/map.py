@@ -94,20 +94,22 @@ class Map(RsMap):
             return self.get_sector(sx, sy)
         except KeyError:
             # TODO - hack - check for sectors existing
-            try:
-                self.datasrc.getmapsector(sx, sy)
-            except KeyError:
-                warn(f"sector {sx},{sy} doesn't exist")
-                s = None
-            else:
-                s = self.components.construct('sector', sx, sy)
-            
-            self.store_sector(sx, sy, s)
-            if s is not None:
-                self.dirty.add(s)
-                self.onsectorloaded.emit(s)
+            pass
+        
+        try:
+            self.datasrc.getmapsector(sx, sy)
+        except KeyError:
+            warn(f"sector {sx},{sy} doesn't exist")
+            s = None
+        else:
+            s = self.components.construct('sector', sx, sy)
+        
+        self.store_sector(sx, sy, s)
+        if s is not None:
+            self.dirty.add(s)
+            self.onsectorloaded.emit(s)
 
-            return s
+        return s
 
     def sector_at_pos(self, x, y):
         sx, sy = self.pos_to_sector(x, y)

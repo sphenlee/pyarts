@@ -1,3 +1,4 @@
 nanomsg
 msgpack-python
-toposort~=1.5
+toposort~=1.10
+PyYAML~=6.0.2

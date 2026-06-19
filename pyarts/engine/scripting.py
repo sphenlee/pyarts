@@ -4,52 +4,68 @@ Scripting
 Various functions that get exposed to Lua
 '''
 
-from .. import lua
+#from .. import lua
 
 from pyarts.container import component
-from pyarts.log import info
+from pyarts.log import info, error
 
 from pyarts.engine.actions import ConstructAction
+
+from yarts import Interp
+component(Interp)
+
+
+class JSFunction:
+    def __init__(self, interp, inner):
+        self.interp = interp
+        self.inner = inner
+
+    def call(self, *args):
+        try:
+            return self.inner.call(self.interp, *args)
+        except RuntimeError as re:
+            error(f'error from JS: {re}')
+
+    def __call__(self, *args):
+        self.call(*args)
 
 
 @component
 class Scripting(object):
-    depends = ['engine', 'entitymanager', 'datasrc', 'gamelog']
+    depends = ['interp', 'engine', 'entitymanager', 'datasrc', 'gamelog']
 
     def __init__(self):
-        self.__lua_methods__ = {}
+        pass
 
-        self.codecache = set()
-        self.lua = lua.State()
-
-        self.setup()
-
-    def inject(self, engine, entitymanager, datasrc, gamelog):
+    def inject(self, interp, engine, entitymanager, datasrc, gamelog):
+        self.interp = interp
         self.eng = engine
         self.entities = entitymanager
         self.datasrc = datasrc
         self.gamelog = gamelog
 
+        self.setup()
+
     def code(self, code):
         if isinstance(code, list):
-            code = 'return ' + '\n'.join(code)
-            return self.lua.dostring(code)
+            code = '\n'.join(code)
+            #return JSFunction(self.interp, self.interp.eval(code))
+            return self.interp.eval(code)
         elif isinstance(code, str):
-            code = 'return ' + code
-            return self.lua.dostring(code)
-        elif isinstance(code, dict):
-            return self.get_func(code['file'], code['function'])
+            return JSFunction(self.interp, self.interp.eval(code))
+        #elif isinstance(code, dict):
+        #    return self.get_func(code['file'], code['function'])
         else:
-            raise ValueError('lua code must be string, list or dict')
+            raise ValueError('js code must be string, list or dict')
 
-    def get_func(self, file, func):
-        if file in self.codecache:
-            return self.lua.getglobal(func)
-        else:
-            code = open(self.datasrc.getresource(file)).read()
-            self.lua.dostring(code)
-            self.codecache.add(file)
-            return self.get_func(file, func)
+    # def get_func(self, file, func):
+    #     if file in self.codecache:
+    #         return self.lua.getglobal(func)
+    #     else:
+    #         code = open(self.datasrc.getresource(file)).read()
+    #         self.lua.dostring(code)
+    #         self.codecache.add(file)
+    #         return self.get_func(file, func)
 
     # ________________________________________________________
     # functions exported to Lua from here
@@ -102,7 +118,7 @@ class Scripting(object):
         ent = self.entities.get(me)
         proto = ent.team.getproto(protoname)
 
-        ent.actions.now(ConstructAction(proto, oncomplete))
+        ent.actions.now(ConstructAction(proto, JSFunction(self.interp, oncomplete)))
 
     def create_town(self, founder, race, initial_resources={}):
         ent = self.entities.get(founder)
@@ -117,19 +133,19 @@ class Scripting(object):
     # _____________________________________________________________
 
     def setup(self):
-        self.lua.setglobal('print', self.print_)
-        self.lua.setglobal('create_entity', self.create_entity)
-        self.lua.setglobal('place_entity', self.place_entity)
-        self.lua.setglobal('place_entity_near', self.place_entity_near)
-        self.lua.setglobal('write_variable', self.write_variable)
-        self.lua.setglobal('destroy', self.destroy)
-        self.lua.setglobal('construct', self.construct)
-        self.lua.setglobal('create_town', self.create_town)
-        self.lua.setglobal('log', self.log)
-        self.lua.setglobal('display', self.display)
+        self.interp.register('log', self.log)
+        self.interp.register('print', self.print_)
+        self.interp.register('create_entity', self.create_entity)
+        self.interp.register('place_entity', self.place_entity)
+        self.interp.register('place_entity_near', self.place_entity_near)
+        # self.interp.register('write_variable', self.write_variable)
+        # self.interp.register('destroy', self.destroy)
+        self.interp.register('construct', self.construct)
+        # self.interp.register('create_town', self.create_town)
+        self.interp.register('display', self.display)
 
     def runmain(self):
-        main = self.datasrc.getresource('main.lua')
+        main = self.datasrc.getresource('main.js')
 
         with open(main) as fp:
-            self.lua.dostring(fp.read())
+            self.interp.eval(fp.read())

@@ -9,7 +9,7 @@ from .component import Component, register
 
 from ..pathfinder import distance
 
-from pyarts.log import error, trace
+from pyarts.log import error, trace, warn, info
 
 
 @register
@@ -25,19 +25,24 @@ class Town(Component):
         self.r2 = data['r'] ** 2
 
     def load(self, data):
+        print(self, data)
         if 'id' in data:
             self.twid = data['id']
-            trace('entity {} loading, adding itself to town {}', self.ent, self.twid)
-            #self.town.addentity(self.ent)
+            info('entity {} loading, adding itself to town {}',
+                 self.ent, self.twid)
+            self.team.load_town(self.twid)
+        else:
+            warn(f'entity {self.ent} loaded without a twid')
+            # self.town.addentity(self.ent)
 
     @property
     def town(self):
         return self.team.gettown(self.twid)
-    
 
     def updateplace(self, locator):
         town = self.team.gettownat(locator.pos())
-        trace('{} has moved place, new town is {}', self, town)
+        info('town component of {} has moved place, new town is {}',
+             self.ent, town)
         if town:
             self.twid = town.twid
             town.addentity(self.ent)

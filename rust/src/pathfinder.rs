@@ -25,7 +25,7 @@ const NEIGHBORS: &[(i64, i64)] = &[
 const COSTS: &[Cost] = &[2, 2, 2, 2, 3, 3, 3, 3];
 
 impl Pt {
-    fn successors(&self, map: &PyAny, walk: u8) -> impl IntoIterator<Item = (Pt, Cost)> {
+    fn successors(&self, map: &Bound<'_, PyAny>, walk: u8) -> impl IntoIterator<Item = (Pt, Cost)> {
         NEIGHBORS
             .iter()
             .zip(COSTS)
@@ -66,7 +66,7 @@ impl From<(i64, i64)> for Pt {
 
 #[pyclass]
 pub struct Pathfinder {
-    map: PyObject,
+    map: Py<PyAny>,
 }
 
 #[pymethods]
@@ -81,15 +81,15 @@ impl Pathfinder {
         Pathfinder { map: py.None() }
     }
 
-    #[args(kwargs = "**")]
-    fn inject(&mut self, _py: Python, kwargs: Option<&PyDict>) -> PyResult<()> {
-        let deps: &PyAny = kwargs.expect("inject must be called with kwargs").as_ref();
+    #[pyo3(signature = (**kwargs))]
+    fn inject(&mut self, _py: Python, kwargs: Option<Bound<'_, PyDict>>) -> PyResult<()> {
+        let deps = kwargs.expect("inject must be called with kwargs");
 
-        self.map = deps.get_item("map")?.into();
+        self.map = deps.get_item("map")?.unwrap().unbind();
         Ok(())
     }
 
-    #[args(range = "0")]
+    #[pyo3(signature = (start, goal, walk, range = 0))]
     fn findpath(
         &mut self,
         py: Python,
@@ -115,7 +115,7 @@ impl Pathfinder {
         let (path_map, found) = dijkstra::dijkstra_partial(
             &start_pt,
             |node| {
-                node.successors(self.map.as_ref(py), walk)
+                node.successors(self.map.bind(py), walk)
                     .into_iter()
                     .filter(|(pt, _cost)| pt.dist(goal_pt) < search_radius)
             },

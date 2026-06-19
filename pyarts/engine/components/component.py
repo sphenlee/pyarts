@@ -5,11 +5,12 @@ Base class for all component classes.
 
 Methods are in lifecycle order.
 '''
+from pyarts.engine.entity import Entity
 
 class Component(object):
     name = 'noname' # overriden by register function
 
-    def __init__(self, ent):
+    def __init__(self, ent: Entity):
         self.ent = ent
         self.eid = ent.eid
         self.ent.components[self.name] = self

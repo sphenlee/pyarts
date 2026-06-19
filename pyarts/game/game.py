@@ -8,6 +8,13 @@ Hold state that is local to a player.
 * Translates ability buttons and autocommand into orders
 * Holds the info about all players (but not the local player id)
 '''
+import typing
+if typing.TYPE_CHECKING:
+    from pyarts.engine import *
+    from pyarts import *
+
+
+from pyarts.engine.entity import Entity
 
 from .player import Player
 from .order import *
@@ -21,20 +28,27 @@ from pyarts.log import error, warn, info
 
 @component
 class Game(object):
-    depends = ['engine', 'datasrc', 'network', 'settings', 'entitymanager',
+    depends: list[str] = ['engine', 'datasrc', 'network', 'settings', 'entitymanager',
                'local', 'modestack', 'gamelog']
 
     def __init__(self):
-        self.selection = []
-        self.players = []
-        self.cycle = 0
-        self.latency = 16
-        self.orderthisturn = None
+        self.selection : list[Entity] = []
+        self.players: list[Player] = []
+        self.cycle: int = 0
+        self.latency: int = 16
+        self.orderthisturn: Order | None = None
         
         self.onselectionchange = Event()
         
-    def inject(self, engine, datasrc, network, settings, entitymanager,
-               local, modestack, gamelog):
+    def inject(self,
+            engine: 'Engine',
+            datasrc: 'DataSource',
+            network: 'Network',
+            settings: 'Settings',
+            entitymanager: 'EntityManager',
+            local: 'Local',
+            modestack: 'ModeStack',
+            gamelog: 'GameLog'):
         self.engine = engine
         self.datasrc = datasrc
         self.network = network
@@ -108,9 +122,11 @@ class Game(object):
             self.startturn()
             self.validate_selection()
 
-    def select(self, ents, add):
+    def select(self, ents: list[Entity], add: bool, multiple: bool):
         ''' Select ents or add ents to the current selection '''
         lp = self.local.player
+
+        #ents = [self.entities.get(e) for e in entids]
         myents = set(e for e in ents if e.ownedby(lp))
 
         if not myents:
@@ -130,6 +146,10 @@ class Game(object):
                 tier = min(e.tier for e in myents)
 
             selection = [e for e in myents if e.tier == tier]
+
+        if not multiple:
+            # only want a single selection, take the first
+            selection = selection[:1]
 
         if not selection:
             # no valid entities selected, so don't change selection

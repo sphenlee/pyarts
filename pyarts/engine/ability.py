@@ -82,10 +82,10 @@ class Ability(object):
 
     def activate(self, me, target):
         if self.type in (Ability.STATIC, Ability.INSTANT, Ability.ACTIVITY):
-            self.effect(me.eid)
+            self.effect.call(me.eid)
         elif self.type in (Ability.TARGETED,):
             if target.isent():
-                self.effect(me.eid, target.ent.eid)
+                self.effect.call(me.eid, target.ent.eid)
         elif self.type in (Ability.AREA_OF_EFFECT,  Ability.BUILD):
             x, y = target.getpos()
             self.effect(me.eid, x, y)

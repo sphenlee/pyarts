@@ -2,7 +2,7 @@ use crate::map::sector::{NUM_TILES, NUM_TILES_CAPACITY};
 use pyo3::PyErr;
 use std::collections::HashMap;
 use thiserror::Error;
-use tiled::{Properties, PropertyValue, Map, Tileset, LayerType};
+use tiled::{Layer, Map, Properties, PropertyValue, Tileset};
 use std::num::ParseIntError;
 
 #[pyo3::prelude::pyclass]
@@ -111,7 +111,7 @@ fn generate_ent_map(map: &Map) -> Result<HashMap<u32, String>, MapLoadError> {
     };
 
     for (id, tile) in objects.tiles() {
-        let typ = tile.tile_type.clone().ok_or_else(|| MapLoadError::BadConfig(format!("tile {} has no type", id)))?;
+        let typ = tile.user_type.clone().ok_or_else(|| MapLoadError::BadConfig(format!("tile {} has no type", id)))?;
 
         ent_map.insert(id, typ);
     }
@@ -150,17 +150,12 @@ pub fn load_map(file: String) -> Result<LoadedMap, MapLoadError> {
     let tile_to_walk = generate_walk_map(&terrain)?;
     let ent_map = generate_ent_map(&map)?;
 
-    let tile_layer = map.layers().filter_map(|layer| match layer.layer_type() {
-        LayerType::TileLayer(l) => Some(l),
-        _ => None,
-    }).next().ok_or_else(|| MapLoadError::BadConfig(
+    let tile_layer = map.layers().filter_map(Layer::as_tile_layer).next()
+        .ok_or_else(|| MapLoadError::BadConfig(
              "expected exactly 1 tile layer".to_owned(),
     ))?;
 
-    let object_layer = map.layers().filter_map(|layer| match layer.layer_type() {
-        LayerType::ObjectLayer(l) => Some(l),
-        _ => None,
-    }).next();
+    let object_layer = map.layers().filter_map(Layer::as_object_layer).next();
 
     let mut tiles = Vec::with_capacity(NUM_TILES_CAPACITY);
     let mut walk = Vec::with_capacity(NUM_TILES_CAPACITY);
@@ -197,9 +192,15 @@ pub fn load_map(file: String) -> Result<LoadedMap, MapLoadError> {
 
             let team = get_int_property(&obj.properties, "Team").unwrap_or(0);
 
+            let (w, h) = match obj.shape {
+                tiled::ObjectShape::Rect { width, height } => (width, height),
+                tiled::ObjectShape::Ellipse { width, height } => (width, height),
+                _ => return Err(MapLoadError::BadConfig(format!("object {:?} has unsupported shape: {:?}", eid, obj.shape)))
+            };
+
             let ent = LoadedEnt {
-                x: obj.x as i64,
-                y: obj.y as i64,
+                x: (obj.x + w * 0.5) as i64,
+                y: (obj.y - h * 0.5) as i64,
                 eid,
                 proto,
                 tid: team,

@@ -3,9 +3,10 @@ Action
 
 Abstract base class for all actions
 '''
+from pyarts.engine.entity import Entity
 
 class Action(object):
-    ent = None
+    ent: Entity
 
     def done(self):
         self.stop()

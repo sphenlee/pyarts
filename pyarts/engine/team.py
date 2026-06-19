@@ -45,13 +45,15 @@ class Team(object):
             ep.load(epdata)
             self.entityprotos[epid] = ep
 
-        for twid, twdata in data.get('towns', {}).items():
-            twid = int(twid)
-            town = self.components.construct('town', twid, self)
-            town.load(twdata)
-            self.towns[twid] = town
+        self.town_data = data.get('towns', {})
 
-            self.eng.ontowncreated.emit(self, town)
+    def load_town(self, twid: int):
+        twdata = self.town_data[str(twid)]
+        town = self.components.construct('town', twid, self)
+        town.load(twdata)
+        self.towns[twid] = town
+
+        self.eng.ontowncreated.emit(self, town)
 
     def save(self):
         protos = {}

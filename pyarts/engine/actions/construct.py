@@ -3,7 +3,6 @@ AbilityAction
 
 High level action for getting an entity to do an action
 '''
-
 from .action import Action
 from .move import MoveAction
 from ..entityproto import EntityProto
@@ -13,7 +12,9 @@ from pyarts.log import info
 
 
 class ConstructAction(Action):
-    def __init__(self, proto, oncomplete=None):
+    wait: int
+
+    def __init__(self, proto, oncomplete = None):
         self.proto = proto
         self.oncomplete = oncomplete
         self.wait = 200  # TODO - get this from somewhere

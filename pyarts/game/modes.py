@@ -39,9 +39,9 @@ class NormalMode(BaseMode):
         ''' Do nothing for a left click in empty space '''
         pass
 
-    def left_click_ents(self, ents, add):
+    def left_click_ents(self, ents, add, multiple):
         ''' Left click selects a single entity '''
-        self.game.select(ents, add)
+        self.game.select(ents, add, multiple)
 
     def right_click(self, x, y, ents, add):
         ''' Right click issues an auto command '''
@@ -76,9 +76,9 @@ class TargetingMode(BaseMode):
             self.game.order(self.order)
         self.modestack.pop_mode()
 
-    def left_click_ents(self, ents, add):
+    def left_click_ents(self, ents, add, multiple):
         ''' Select an entity target '''
-        if self.allowent:
+        if self.allowent and not multiple:
             self.order.target = Target(next(iter(ents)))
             self.game.order(self.order)
         self.modestack.pop_mode()

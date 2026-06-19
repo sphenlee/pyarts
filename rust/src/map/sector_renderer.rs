@@ -22,7 +22,7 @@ struct GfxState {
 }
 
 pub struct SectorRenderer {
-    sector: PyObject,
+    sector: Py<PyAny>,
     texture: String,
     fogofwar: String,
     gfx: Option<GfxState>,
@@ -32,7 +32,7 @@ pub struct SectorRenderer {
 }
 
 fn vert(vx: f32, vy: f32, tx: f32, ty: f32, walk: u8) -> graphics::Vertex {
-    let color = match walk {
+    let _color = match walk {
         0x00 => [1.0, 1.0, 1.0, 1.0],        // open => shallows (white)
         0x01 => [0.0, 0.0, 1.0, 1.0],        // sea+air => water (blue)
         0x02 => [0.0, 1.0, 0.0, 1.0],        // ground+air => land (green)
@@ -54,14 +54,14 @@ fn vert(vx: f32, vy: f32, tx: f32, ty: f32, walk: u8) -> graphics::Vertex {
 }
 
 impl SectorRenderer {
-    pub fn new(py: Python, sector: PyObject) -> PyResult<Self> {
+    pub fn new(py: Python, sector: Py<PyAny>) -> PyResult<Self> {
         let texture = {
-            let texture = sector.as_ref(py).getattr("tileset")?.get_item("texture")?;
+            let texture = sector.bind(py).getattr("tileset")?.get_item("texture")?;
             texture.extract()?
         };
 
         let fogofwar = {
-            let fogofwar = sector.as_ref(py).getattr("tileset")?.get_item("fogofwar")?;
+            let fogofwar = sector.bind(py).getattr("tileset")?.get_item("fogofwar")?;
             fogofwar.extract()?
         };
 
@@ -263,8 +263,8 @@ impl SectorRenderer {
         let dp = DrawParam::new().dest([self.dx + offset.0, self.dy + offset.1]);
 
         canvas.draw_textured_mesh(gfx.terrain_mesh.clone(), gfx.terrain_image.clone(), dp);
-        //canvas.draw_textured_mesh(gfx.fog1_mesh.clone(), gfx.fogofwar.clone(), dp);
-        //canvas.draw_textured_mesh(gfx.fog2_mesh.clone(), gfx.fogofwar.clone(), dp);
+        canvas.draw_textured_mesh(gfx.fog1_mesh.clone(), gfx.fogofwar.clone(), dp);
+        canvas.draw_textured_mesh(gfx.fog2_mesh.clone(), gfx.fogofwar.clone(), dp);
         Ok(())
     }
 }

@@ -29,8 +29,8 @@ impl GameLog {
         GameLog { lines: vec![] }
     }
 
-    #[args(kwargs = "**")]
-    fn inject(&mut self, _kwargs: Option<&PyDict>) -> PyResult<()> {
+    #[pyo3(signature = (**_kwargs))]
+    fn inject(&mut self, _kwargs: Option<Bound<'_, PyDict>>) -> PyResult<()> {
         Ok(())
     }
 

@@ -8,27 +8,27 @@
   </data>
  </layer>
  <objectgroup id="2" name="objects">
-  <object id="1" gid="648" x="762" y="492" width="128" height="128">
+  <object id="1" name="1" gid="648" x="762" y="492" width="128" height="128">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>
   </object>
-  <object id="2" gid="647" x="746" y="546" width="32" height="32">
+  <object id="2" gid="647" x="742" y="600" width="32" height="32">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>
   </object>
-  <object id="3" gid="647" x="810" y="548" width="32" height="32">
+  <object id="3" gid="647" x="846" y="600" width="32" height="32">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>
   </object>
-  <object id="4" gid="647" x="862" y="542" width="32" height="32">
+  <object id="4" gid="647" x="945" y="594" width="32" height="32">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>
   </object>
-  <object id="5" gid="647" x="918" y="518" width="32" height="32">
+  <object id="5" gid="647" x="1000" y="524" width="32" height="32">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>
@@ -38,7 +38,7 @@
     <property name="Team" type="int" value="1"/>
    </properties>
   </object>
-  <object id="7" gid="643" x="1004" y="410" width="64" height="64">
+  <object id="7" gid="643" x="1043" y="361" width="64" height="64">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>
@@ -48,12 +48,12 @@
     <property name="Team" type="int" value="1"/>
    </properties>
   </object>
-  <object id="9" gid="644" x="482" y="632" width="32" height="32">
+  <object id="9" gid="644" x="456" y="684" width="32" height="32">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>
   </object>
-  <object id="10" gid="644" x="554" y="646" width="32" height="32">
+  <object id="10" gid="644" x="596" y="682" width="32" height="32">
    <properties>
     <property name="Team" type="int" value="1"/>
    </properties>

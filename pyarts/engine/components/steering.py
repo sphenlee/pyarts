@@ -89,7 +89,7 @@ class Steering(Component):
             # print 'hard:', hard, 'f:', f
             # print '---'
 
-            # TODO factor *= f
+            # factor *= f
 
 
 

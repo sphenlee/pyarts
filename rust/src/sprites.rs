@@ -9,8 +9,6 @@ use slab::Slab;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-const SPRITE_SIZE: f32 = 64.0;
-
 struct Sprite {
     img: Option<Image>,
     color: Color,
@@ -30,8 +28,8 @@ pub struct SpriteManager {
     //tidmask: u8,
     unresolved: Vec<(String, usize)>, // sprites that have not loaded images yet
 
-    datasrc: PyObject,
-    local: PyObject,
+    datasrc: Py<PyAny>,
+    local: Py<PyAny>,
 }
 
 #[pymethods]
@@ -54,24 +52,24 @@ impl SpriteManager {
         }
     }
 
-    #[args(kwargs = "**")]
-    fn inject(slf: &PyCell<Self>, _py: Python, kwargs: Option<&PyDict>) -> PyResult<()> {
-        let deps: &PyAny = kwargs.expect("inject must be called with kwargs").as_ref();
+    #[pyo3(signature = (**kwargs))]
+    fn inject(slf: Bound<'_, Self>, _py: Python, kwargs: Option<Bound<'_, PyDict>>) -> PyResult<()> {
+        let deps = kwargs.expect("inject must be called with kwargs");
 
-        let camera = deps.get_item("camera")?;
+        let camera = deps.get_item("camera")?.unwrap();
         let look_at = slf.getattr("look_at")?;
         camera
             .getattr("onlookpointchanged")?
             .call_method1("add", (look_at,))?;
 
-        slf.borrow_mut().datasrc = deps.get_item("datasrc")?.into();
-        slf.borrow_mut().local = deps.get_item("local")?.into();
+        slf.borrow_mut().datasrc = deps.get_item("datasrc")?.unwrap().unbind();
+        slf.borrow_mut().local = deps.get_item("local")?.unwrap().unbind();
 
         Ok(())
     }
 
-    fn look_at(&mut self, sec: &PyAny) -> PyResult<()> {
-        info!("looking at {}", sec);
+    fn look_at(&mut self, sec: Bound<'_, PyAny>) -> PyResult<()> {
+        info!("looking at {:?}", sec);
 
         let sx: u16 = sec.getattr("sx")?.extract()?;
         let sy: u16 = sec.getattr("sy")?.extract()?;
@@ -130,7 +128,7 @@ impl SpriteManager {
 
 impl SpriteManager {
     fn get_tidmask(&self, py: Python) -> PyResult<u8> {
-        self.local.getattr(py, "tidmask")?.extract(py)
+        self.local.bind(py).getattr("tidmask")?.extract()
     }
 
     pub fn draw(&mut self, py: Python, ctx: &mut Context, canvas: &mut Canvas, offset: (f32, f32)) -> YartsResult<()> {
@@ -148,7 +146,7 @@ impl SpriteManager {
         for (_, sprite) in self.sprites.iter() {
             if (sprite.visible & tidmask) > 0 {
                 if let Some(ref img) = sprite.img {
-                    let scale = sprite.r / img.width() as f32;
+                    let scale = sprite.r * 2.0 / img.width() as f32;
 
                     if sprite.selected {
                         let circle = SpriteManager::make_ring(ctx, sprite)?;
@@ -156,7 +154,7 @@ impl SpriteManager {
                         canvas.draw(&circle,
                                     DrawParam::new().dest([
                                 sprite.dx + sprite.r - self.dx + offset.0,
-                                sprite.dy + (sprite.r * 1.5) - self.dy + offset.1,
+                                sprite.dy + sprite.r * 1.5 - self.dy + offset.1,
                             ]),
                         );
                     }

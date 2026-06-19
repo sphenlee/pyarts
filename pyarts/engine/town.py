@@ -9,7 +9,7 @@ from pyarts.container import dynamic_component
 from .resource import ResourcePool
 from .event import Event
 
-from pyarts.log import debug, warn, error
+from pyarts.log import debug, info, warn, error
 
 
 @dynamic_component
@@ -41,6 +41,7 @@ class Town(object):
         self.resources.load(data['resources'])
         self.founder_eid = data['founder']
         self.eids = set(data.get('eids', []))
+        info(f'loaded town {self.name}, founder={self.founder_eid}')
 
     def save(self):
         return {

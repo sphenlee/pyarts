@@ -1,29 +1,15 @@
 use pyo3::prelude::*;
-use pyo3::wrap_pyfunction;
 
 mod map;
 mod pathfinder;
-mod promise;
+//mod promise;
 mod root;
 mod scene;
 mod sprites;
 pub mod ui;
 mod util;
+mod scripting;
 
-#[pyfunction]
-fn launch(py: Python) -> PyResult<()> {
-    scene::launch(py)?;
-    Ok(())
-}
-
-#[pyfunction]
-fn emit_log(_py: Python, target: String, level: String, msg: String) -> PyResult<()> {
-    let level = level.parse::<log::Level>().unwrap();
-
-    log::log!(target: &target, level, "{}", msg);
-
-    Ok(())
-}
 
 #[pyclass(subclass, dict)]
 struct Rust {}
@@ -37,22 +23,39 @@ impl Rust {
 }
 
 #[pymodule]
-fn yarts(_py: Python, m: &PyModule) -> PyResult<()> {
-    pretty_env_logger::init_timed();
+mod yarts {
+    use pyo3::prelude::*;
+    use super::*;
 
-    m.add_wrapped(wrap_pyfunction!(launch))?;
-    m.add_wrapped(wrap_pyfunction!(emit_log))?;
-    m.add_class::<root::Root>()?;
-    m.add_class::<map::Map>()?;
-    m.add_class::<map::sector::Sector>()?;
-    m.add_class::<map::renderer::MapRenderer>()?;
-    m.add_class::<sprites::SpriteManager>()?;
-    m.add_class::<ui::game_ui::GameUi>()?;
-    m.add_class::<ui::game_log::GameLog>()?;
-    m.add_class::<pathfinder::Pathfinder>()?;
-    m.add_class::<map::space::Space>()?;
+    #[pyfunction]
+    fn launch(py: Python) -> PyResult<()> {
+        println!("YARTS - Starting...");
 
-    m.add_class::<Rust>()?;
+        scene::launch(py).map_err(|err| {
+            println!("error in launch: {:?}", err);
+            err
+        })?;
+        Ok(())
+    }
 
-    Ok(())
+    #[pyfunction]
+    fn emit_log(_py: Python, target: String, level: String, msg: String) -> PyResult<()> {
+        let level = level.parse::<log::Level>().unwrap();
+
+        log::log!(target: &target, level, "{}", msg);
+
+        Ok(())
+    }
+    
+    #[pymodule_export] use root::Root;
+    #[pymodule_export] use map::Map;
+    #[pymodule_export] use map::sector::Sector;
+    #[pymodule_export] use map::renderer::MapRenderer;
+    #[pymodule_export] use sprites::SpriteManager;
+    #[pymodule_export] use ui::game_ui::GameUi;
+    #[pymodule_export] use ui::game_log::GameLog;
+    #[pymodule_export] use pathfinder::Pathfinder;
+    #[pymodule_export] use map::space::Space;
+    #[pymodule_export] use scripting::Interp;
+    #[pymodule_export] use Rust;
 }

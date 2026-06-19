@@ -1,3 +1,4 @@
+use ggez::winit::keyboard::KeyCode;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
@@ -8,21 +9,21 @@ use crate::ui::game_log::GameLog;
 use crate::ui::game_ui::{GameMsg, GameUi};
 use crate::ui::ggez_renderer::GgezRenderer;
 use crate::util::YartsResult;
-use ggez::event::MouseButton;
+use ggez::winit::event::MouseButton;
 use ggez::graphics::{self, Canvas, Color, DrawMode, DrawParam, Rect};
 use ggez::Context;
 use std::collections::HashMap;
 
 #[pyclass]
 pub struct Root {
-    map_renderer: PyObject,
-    camera: PyObject,
-    game_state: PyObject,
-    sprite_manager: PyObject,
-    control: PyObject,
-    game_ui: PyObject,
-    game_log: PyObject,
-    deps: PyObject,
+    map_renderer: Py<PyAny>,
+    camera: Py<PyAny>,
+    game_state: Py<PyAny>,
+    sprite_manager: Py<PyAny>,
+    control: Py<PyAny>,
+    game_ui: Py<PyAny>,
+    game_log: Py<PyAny>,
+    deps: Py<PyAny>,
 
     // for tracking camera movement - move somewhere else?
     dx: i32,
@@ -72,18 +73,18 @@ impl Root {
         }
     }
 
-    #[args(kwargs = "**")]
-    fn inject(&mut self, kwargs: Option<&PyDict>) -> PyResult<()> {
-        let deps: &PyAny = kwargs.expect("inject must be called with kwargs").as_ref();
+    #[pyo3(signature = (**kwargs))]
+    fn inject(&mut self, kwargs: Option<Bound<'_, PyDict>>) -> PyResult<()> {
+        let deps = kwargs.expect("inject must be called with kwargs");
 
-        self.map_renderer = deps.get_item("maprenderer")?.into();
-        self.camera = deps.get_item("camera")?.into();
-        self.game_state = deps.get_item("gamestate")?.into();
-        self.sprite_manager = deps.get_item("spritemanager")?.into();
-        self.control = deps.get_item("control")?.into();
-        self.game_ui = deps.get_item("gameui")?.into();
-        self.game_log = deps.get_item("gamelog")?.into();
-        self.deps = deps.into();
+        self.map_renderer = deps.get_item("maprenderer")?.unwrap().unbind();
+        self.camera = deps.get_item("camera")?.unwrap().unbind();
+        self.game_state = deps.get_item("gamestate")?.unwrap().unbind();
+        self.sprite_manager = deps.get_item("spritemanager")?.unwrap().unbind();
+        self.control = deps.get_item("control")?.unwrap().unbind();
+        self.game_ui = deps.get_item("gameui")?.unwrap().unbind();
+        self.game_log = deps.get_item("gamelog")?.unwrap().unbind();
+        self.deps = deps.into_any().unbind();
 
         Ok(())
     }
@@ -92,7 +93,7 @@ impl Root {
 impl Root {
     pub fn load(&mut self, py: Python, settings: HashMap<String, String>) -> PyResult<()> {
         self.deps
-            .as_ref(py)
+            .bind(py)
             .get_item("settings")?
             .call_method1("load", (settings,))?;
 
@@ -106,13 +107,18 @@ impl Root {
 
         self.game_state.call_method0(py, "step")?;
 
-        let mut game_ui = self.game_ui.extract::<PyRefMut<GameUi>>(py)?;
+        let mut game_ui = self
+            .game_ui
+            .bind(py)
+            .extract::<PyRefMut<GameUi>>()
+            .map_err(|err| pyo3::exceptions::PyRuntimeError::new_err(err.to_string()))?;
         game_ui.step(py)?;
 
         for msg in game_ui.messages() {
             log::debug!("game message: {:?}", msg);
             match msg {
                 GameMsg::AbilityButton(num) => self.ability_button(py, num)?,
+                GameMsg::Select(eid) => self.select(py, eid)?,
             }
         }
 
@@ -122,6 +128,12 @@ impl Root {
     fn ability_button(&self, py: Python, num: usize) -> YartsResult<()> {
         self.control
             .call_method1(py, "ability_button", (num, false))?;
+        Ok(())
+    }
+
+    fn select(&self, py: Python, eid: usize) -> YartsResult<()> {
+        self.control
+            .call_method1(py, "portrait_click", (eid,))?;
         Ok(())
     }
 
@@ -155,14 +167,27 @@ impl Root {
 
                 self.control.call_method1(py, "mouse_move", (x, y))?;
             }
-            Event::KeyUp(..) => {}
-            Event::KeyDown(..) => {}
-            Event::TextInput(c) => {
-                if c >= '1' && c < '9' {
-                    let num = c as usize - '1' as usize;
-                    self.ability_button(py, num)?;
+            Event::KeyUp(key, _mods) => {
+                let maybe_ability_button = match key {
+                    KeyCode::Digit1 => Some(1),
+                    KeyCode::Digit2 => Some(2),
+                    KeyCode::Digit3 => Some(3),
+                    KeyCode::Digit4 => Some(4),
+                    KeyCode::Digit5 => Some(5),
+                    KeyCode::Digit6 => Some(6),
+                    KeyCode::Digit7 => Some(7),
+                    KeyCode::Digit8 => Some(8),
+                    KeyCode::Digit9 => Some(9),
+                    KeyCode::Digit0 => Some(0),
+                    _ => None
+                };
+
+                if let Some(ability_button) = maybe_ability_button {
+                    self.ability_button(py, ability_button)?;
                 }
+
             }
+            Event::KeyDown(..) => {}
             Event::MouseDown { x, y, button } => match button {
                 MouseButton::Left => {
                     self.click = Some((x, y));
@@ -207,10 +232,18 @@ impl Root {
     ) -> YartsResult<()> {
         let offset: (f32, f32) = self.camera.call_method0(py, "get_transform")?.extract(py)?;
 
-        let mut map_renderer = self.map_renderer.extract::<PyRefMut<MapRenderer>>(py)?;
+        let mut map_renderer = self
+            .map_renderer
+            .bind(py)
+            .extract::<PyRefMut<MapRenderer>>()
+            .map_err(|err| pyo3::exceptions::PyRuntimeError::new_err(err.to_string()))?;
         map_renderer.draw(py, ctx, canvas, offset)?;
 
-        let mut sprite_manager = self.sprite_manager.extract::<PyRefMut<SpriteManager>>(py)?;
+        let mut sprite_manager = self
+            .sprite_manager
+            .bind(py)
+            .extract::<PyRefMut<SpriteManager>>()
+            .map_err(|err| pyo3::exceptions::PyRuntimeError::new_err(err.to_string()))?;
         sprite_manager.draw(py, ctx, canvas, offset)?;
 
         if let (Some((x1, y1)), Some((x2, y2))) = (self.click, self.drag) {
@@ -224,10 +257,18 @@ impl Root {
             canvas.draw(&rect, DrawParam::new());
         }
 
-        let mut game_ui = self.game_ui.extract::<PyRefMut<GameUi>>(py)?;
+        let mut game_ui = self
+            .game_ui
+            .bind(py)
+            .extract::<PyRefMut<GameUi>>()
+            .map_err(|err| pyo3::exceptions::PyRuntimeError::new_err(err.to_string()))?;
         game_ui.draw(py, ctx, canvas, ggez_rend)?;
 
-        let mut game_log = self.game_log.extract::<PyRefMut<GameLog>>(py)?;
+        let mut game_log = self
+            .game_log
+            .bind(py)
+            .extract::<PyRefMut<GameLog>>()
+            .map_err(|err| pyo3::exceptions::PyRuntimeError::new_err(err.to_string()))?;
         game_log.draw(ctx, canvas)?;
 
         Ok(())

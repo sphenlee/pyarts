@@ -34,7 +34,7 @@ class EntityManager(object):
         self.map.onsectorloaded.add(self.sectorloaded)
         self.collisions = collisions
 
-    def get(self, eid):
+    def get(self, eid: int) -> Entity:
         ''' Get an entity by ID '''
         try:
             return self.entities[eid]

@@ -38,6 +38,7 @@ class Locator(Component):
         self.placed = data.get('placed', False)
         if self.placed:
             self.map.place(self)
+            self.onplace.emit(self)
 
     def place(self, x, y):
         ''' Put the entity onto the map '''

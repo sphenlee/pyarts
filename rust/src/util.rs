@@ -27,6 +27,19 @@ impl From<PyErr> for YartsError {
     }
 }
 
+impl<'a, 'py> From<pyo3::CastError<'a, 'py>> for YartsError {
+    fn from(pyerr: pyo3::CastError<'a, 'py>) -> Self {
+        YartsError::PyErr(pyerr.into())
+    }
+}
+
+impl<'a, 'py> From<pyo3::pyclass::PyClassGuardMutError<'a, 'py>> for YartsError {
+    fn from(pyerr: pyo3::pyclass::PyClassGuardMutError<'a, 'py>) -> Self {
+        YartsError::PyErr(pyerr.into())
+    }
+}
+
+
 impl From<YartsError> for GameError {
     fn from(err: YartsError) -> Self {
         match err {
@@ -34,8 +47,8 @@ impl From<YartsError> for GameError {
             YartsError::PyErr(pyerr) => {
                 panic!("{:?}", pyerr);
             }
-            YartsError::Other(err) => GameError::EventLoopError(err.to_string()),
-            YartsError::TkError(err) => GameError::RenderError(err.to_string()),
+            YartsError::Other(err) => GameError::CustomError(err.to_string()),
+            YartsError::TkError(err) => GameError::CustomError(err.to_string()),
         }
     }
 }
